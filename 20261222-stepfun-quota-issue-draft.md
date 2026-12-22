@@ -1,7 +1,7 @@
 # Issue draft (GitHub) — copy the two parts below
 
 > File: `20261222-stepfun-quota-issue-draft.md` · 2026-12-22
-> Target repo: `ersinkoc/phonebox` · Status: **draft for review** (not posted yet)
+> Target repo: `ersinkoc/phonebox` · Status: **published** — https://github.com/ersinkoc/phonebox/issues/2237
 > Part A is the issue title, Part B is the issue body. Both are in English per CONTRIBUTING.md.
 
 ---
@@ -51,7 +51,7 @@ I am happy to open a pull request once the approach is confirmed. I can keep it 
 
 ## Notes for the author (not part of the issue)
 
-- Post at: https://github.com/ersinkoc/phonebox/issues/new
+- Published at: https://github.com/ersinkoc/phonebox/issues/2237 (2026-12-22, via the logged-in Edge browser session).
 - Link the docs in the issue body is a real, public StepFun docs URL — fine to include.
 - Keep the discussion going until a maintainer replies; CONTRIBUTING.md requires an issue before a provider PR, and this also saves you from building something that has to be reshaped.
 - Once confirmed, go back to `20261222-stepfun-quota-plan.md` for the implementation plan.
