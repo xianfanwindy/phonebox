@@ -3,10 +3,10 @@
 Status: agreed direction for the quota series ([#1711](https://github.com/ersinkoc/phonebox/pull/1711),
 [#1712](https://github.com/ersinkoc/phonebox/pull/1712), [#1716](https://github.com/ersinkoc/phonebox/pull/1716),
 [#1717](https://github.com/ersinkoc/phonebox/pull/1717), [#1718](https://github.com/ersinkoc/phonebox/pull/1718),
-[#1744](https://github.com/ersinkoc/phonebox/pull/1744)). Not built yet; the steps in section 7 build it. The fixes
-already requested in those reviews stay requested; this only changes where the code lands.
+[#1744](https://github.com/ersinkoc/phonebox/pull/1744)). Parts are merged; the remaining steps in section 7 build it.
+The fixes already requested in those reviews stay requested; this only changes where the code lands.
 
-Progress: step 1 (#1711), the `layout` option of step 5 (#1716) and the first part of step 2 (#1837 and the per-site follow-up: `KeyedQuotaReader` and `KeyedQuotaSpec` for Z.ai and Ollama) are merged; #1716 went in before #1717, which it does not depend on. Still to do: MiniMax on the keyed reader, the registry that replaces the lists, `ShowsQuota` / `QuotaMatch` (#1717), the Settings table, `IQuotaReader` adapters for Claude and Codex (#1744).
+Progress: step 1 (#1711), the `layout` option of step 5 (#1716), `ShowsQuota` (#1717), and the shared keyed reader for Z.ai, Ollama, OpenCode Go and Kimi are merged; StepFun uses the same reader in this PR. Still to do: MiniMax on the keyed reader, the registry that replaces the lists, `QuotaMatch`, the Settings table, and `IQuotaReader` adapters for Claude and Codex (#1744).
 
 ### 1. What is wrong today
 
@@ -23,8 +23,8 @@ Progress: step 1 (#1711), the `layout` option of step 5 (#1716) and the first pa
   #1712 changes 21 files for one provider.
 - **Every account is a whole `QuotaMonitor`** (`_extraClaude`, #1711's `_extraAccounts`, #1744's `ExtraCodex`), each
   with its own lazily created `HttpClient` that nothing disposes when the account is removed.
-- **Behaviour drifts:** parking the last reading while a provider is hidden exists for MiniMax and Cline only (the
-  pending PRs copy it); the refusal window ignores the site (#1718, review item 3).
+- **Behaviour drifts:** the shared keyed reader now parks the last reading while a provider is hidden; legacy MiniMax
+  and Cline keep their own parking logic. The refusal window includes the site (#1718, review item 3).
 
 ### 2. Data model: provider, account, id
 
@@ -37,8 +37,8 @@ Progress: step 1 (#1711), the `layout` option of step 5 (#1716) and the first pa
 - **No migration of shipped keys.** `claude.extraCredentialDirs` (it also drives sessions, hooks and the pet),
   `zai.apiKey`, `ollama.apiKey` and `minimax.apiKey` stay where they are. `quotaAccounts` (#1711) is the one store for
   every account added from now on: `{ provider, label, id, apiKey? | dir? }`. #1744's `codexBar.extraCodexHomes` and the
-  pending `opencodeGo` / `kimi` objects are unshipped and become rows of `quotaAccounts` or tiny `{ apiKey }` classes
-  that the registry reads and redacts generically. `AiAccounts.All(config)` is the one view over all of these.
+  `opencodeGo` / `kimi` / `stepfun` objects stay as tiny `{ apiKey }` classes until the registry reads and redacts them
+  generically. `AiAccounts.All(config)` will be the one view over all of these.
 
 ### 3. One reader interface and registry
 
@@ -52,13 +52,13 @@ New files in `agent/PhoneBox.Agent`:
 - `KeyedQuotaReader.cs`: the one copy of the scaffold: next-check time with the clock-set-back guard, consecutive
   failures and back-off (1 to 15 minutes), offline retries, 429/503 with `Retry-After`, the refusal window (30 minutes,
   identity = key fingerprint + site), unrecognized reply (15 minutes), `Keep(error)`, the parked reading while the
-  provider is hidden (not yet shared: today only MiniMax and Cline), one shared `HttpClient`. As built, a provider is a `KeyedQuotaSpec`: `Id`, `Name`, `DefaultPlan`, `NoKeyMessage`,
+  provider is hidden (the shared reader parks it; legacy MiniMax and Cline keep their own), one shared `HttpClient`. As built, a provider is a `KeyedQuotaSpec`: `Id`, `Name`, `DefaultPlan`, `NoKeyMessage`,
   `Url()` (a function, so a site can follow a setting; the refusal window counts the address), `HealthyMs` (milliseconds), `Parse(body, nowMs)`, and only where a
   provider differs `Decorate(request)`, `IsRefused(status)` and `StatusMessage(status)`. The key source and the "is this provider shown" check stay outside the spec, in the
   provider's partial of `QuotaMonitor` (`ZaiKeySource`, `IsZaiEnabled`), until the registry takes them. `QuotaMonitor.Zai.cs` is the example (45 lines); the parsers
   (`ZaiQuota.Parse`, `OpenCodeQuota.Parse`) stay as they are.
-- **Fits the keyed reader:** Z.ai, Ollama, MiniMax, OpenCode Go, Kimi. **Later, as key-source variants, only if the
-  diff shrinks:** Vibe, Grok, Cline. **Adapters behind `IQuotaReader`, not rewritten:** Claude (`ClaudeReader`, replacing
+- **Fits the keyed reader:** Z.ai, Ollama, OpenCode Go, Kimi, StepFun; MiniMax is the next keyed candidate. **Later, as
+  key-source variants, only if the diff shrinks:** Vibe, Grok, Cline. **Adapters behind `IQuotaReader`, not rewritten:** Claude (`ClaudeReader`, replacing
   `_extraClaude`), Codex (`CodexReader` per `CODEX_HOME`, replacing `ExtraCodex`), Antigravity, Command Code.
 - `QuotaMonitor` keeps `ExecuteAsync`, `Wake`, the overview and the CodexBar merge; the loop becomes
   `foreach reader in registry.Readers(config)` with one try/catch. The registry builds one reader per
